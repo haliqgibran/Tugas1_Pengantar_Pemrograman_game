@@ -31,6 +31,18 @@ def collisions(player, obstacles):
     return True
 
 
+def player_animation():
+    """Pemain melompat jika di udara, berjalan jika di tanah."""
+    global player_surf, player_index
+    if player_rect.bottom < 300:
+        player_surf = player_jump
+    else:
+        player_index += 0.1
+        if player_index >= len(player_walk):
+            player_index = 0
+        player_surf = player_walk[int(player_index)]
+
+
 pygame.init()
 screen = pygame.display.set_mode((800, 400))
 pygame.display.set_caption('Pixel Runner')
@@ -40,17 +52,33 @@ game_active = False
 start_time = 0
 score = 0
 
+# suara
+bg_music = pygame.mixer.Sound('audio/music.wav')
+bg_music.set_volume(0.3)
+bg_music.play(loops=-1)
+jump_sound = pygame.mixer.Sound('audio/jump.mp3')
+jump_sound.set_volume(0.5)
+
 sky_surface = pygame.image.load('graphics/Sky.png').convert()
 ground_surface = pygame.image.load('graphics/ground.png').convert()
 
+# rintangan
 snail_surf = pygame.image.load('graphics/snail/snail1.png').convert_alpha()
 fly_surf = pygame.image.load('graphics/Fly/Fly1.png').convert_alpha()
 obstacle_rect_list = []
 
-player_surf = pygame.image.load('graphics/Player/player_walk_1.png').convert_alpha()
+# pemain
+player_walk = [
+    pygame.image.load('graphics/Player/player_walk_1.png').convert_alpha(),
+    pygame.image.load('graphics/Player/player_walk_2.png').convert_alpha(),
+]
+player_index = 0
+player_jump = pygame.image.load('graphics/Player/jump.png').convert_alpha()
+player_surf = player_walk[player_index]
 player_rect = player_surf.get_rect(midbottom=(80, 300))
 player_gravity = 0
 
+# layar intro / game over
 player_stand = pygame.image.load('graphics/Player/player_stand.png').convert_alpha()
 player_stand = pygame.transform.rotozoom(player_stand, 0, 2)
 player_stand_rect = player_stand.get_rect(center=(400, 200))
@@ -59,7 +87,6 @@ game_name_rect = game_name.get_rect(center=(400, 80))
 game_message = test_font.render('Press space to run', False, (111, 196, 169))
 game_message_rect = game_message.get_rect(center=(400, 330))
 
-# timer untuk memunculkan rintangan setiap 1,4 detik
 obstacle_timer = pygame.USEREVENT + 1
 pygame.time.set_timer(obstacle_timer, 1400)
 
@@ -72,6 +99,7 @@ while True:
             if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE \
                     and player_rect.bottom >= 300:
                 player_gravity = -20
+                jump_sound.play()
             if event.type == obstacle_timer:
                 if randint(0, 2):
                     obstacle_rect_list.append(
@@ -95,6 +123,7 @@ while True:
         player_rect.y += player_gravity
         if player_rect.bottom >= 300:
             player_rect.bottom = 300
+        player_animation()
         screen.blit(player_surf, player_rect)
 
         game_active = collisions(player_rect, obstacle_rect_list)
