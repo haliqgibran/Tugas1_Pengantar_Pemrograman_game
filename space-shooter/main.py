@@ -4,8 +4,18 @@ import pygame
 
 WIDTH, HEIGHT, FPS = 480, 600, 60
 BLACK = (0, 0, 0)
+WHITE = (255, 255, 255)
 
 img_dir = path.join(path.dirname(__file__), 'img')
+snd_dir = path.join(path.dirname(__file__), 'snd')
+
+
+def draw_text(surf, text, size, x, y):
+    font = pygame.font.Font(pygame.font.match_font('arial'), size)
+    text_surface = font.render(text, True, WHITE)
+    text_rect = text_surface.get_rect()
+    text_rect.midtop = (x, y)
+    surf.blit(text_surface, text_rect)
 
 
 class Player(pygame.sprite.Sprite):
@@ -33,6 +43,7 @@ class Player(pygame.sprite.Sprite):
         bullet = Bullet(self.rect.centerx, self.rect.top)
         all_sprites.add(bullet)
         bullets.add(bullet)
+        shoot_sound.play()
 
 
 class Mob(pygame.sprite.Sprite):
@@ -54,6 +65,28 @@ class Mob(pygame.sprite.Sprite):
         self.rect.y += self.speedy
         if self.rect.top > HEIGHT + 10 or self.rect.left < -40 or self.rect.right > WIDTH + 40:
             self.respawn()
+
+
+class Explosion(pygame.sprite.Sprite):
+    def __init__(self, center):
+        super().__init__()
+        self.image = explosion_anim[0]
+        self.rect = self.image.get_rect(center=center)
+        self.frame = 0
+        self.last_update = pygame.time.get_ticks()
+        self.frame_rate = 50
+
+    def update(self):
+        now = pygame.time.get_ticks()
+        if now - self.last_update > self.frame_rate:
+            self.last_update = now
+            self.frame += 1
+            if self.frame == len(explosion_anim):
+                self.kill()
+            else:
+                center = self.rect.center
+                self.image = explosion_anim[self.frame]
+                self.rect = self.image.get_rect(center=center)
 
 
 class Bullet(pygame.sprite.Sprite):
@@ -82,6 +115,18 @@ meteor_images = [pygame.image.load(path.join(img_dir, n)).convert_alpha() for n 
                  ['meteorBrown_big1.png', 'meteorBrown_med1.png', 'meteorBrown_med3.png',
                   'meteorBrown_small1.png', 'meteorBrown_small2.png', 'meteorBrown_tiny1.png']]
 
+explosion_anim = []
+for i in range(9):
+    img = pygame.image.load(path.join(img_dir, f'regularExplosion0{i}.png')).convert_alpha()
+    explosion_anim.append(pygame.transform.scale(img, (60, 60)))
+
+shoot_sound = pygame.mixer.Sound(path.join(snd_dir, 'pew.wav'))
+expl_sounds = [pygame.mixer.Sound(path.join(snd_dir, n)) for n in ('expl3.wav', 'expl6.wav')]
+pygame.mixer.music.load(path.join(snd_dir, 'tgfcoder-FrozenJam-SeamlessLoop.ogg'))
+pygame.mixer.music.set_volume(0.4)
+pygame.mixer.music.play(loops=-1)
+
+score = 0
 all_sprites = pygame.sprite.Group()
 mobs = pygame.sprite.Group()
 bullets = pygame.sprite.Group()
@@ -105,7 +150,10 @@ while running:
 
     # peluru kena mob -> keduanya hilang, mob baru muncul
     hits = pygame.sprite.groupcollide(mobs, bullets, True, True)
-    for _ in hits:
+    for hit in hits:
+        score += 50 - hit.radius
+        random.choice(expl_sounds).play()
+        all_sprites.add(Explosion(hit.rect.center))
         m = Mob()
         all_sprites.add(m)
         mobs.add(m)
@@ -117,6 +165,7 @@ while running:
     screen.fill(BLACK)
     screen.blit(background, background_rect)
     all_sprites.draw(screen)
+    draw_text(screen, str(score), 18, WIDTH // 2, 10)
     pygame.display.flip()
 
 pygame.quit()
